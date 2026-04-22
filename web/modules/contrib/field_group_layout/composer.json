@@ -1,0 +1,29 @@
+{
+  "name": "drupal/field_group_layout",
+  "description": "Extends Field Group module with a 'Layout' option making it possible to add layouts for each field group.",
+  "type": "drupal-module",
+  "license": "GPL-2.0-or-later",
+  "homepage": "https://www.drupal.org/project/field_group_layout",
+  "support": {
+    "issues": "https://www.drupal.org/project/issues/field_group_layout",
+    "source": "https://git.drupalcode.org/project/field_group_layout"
+  },
+  "authors": [
+    {
+      "name": "matsbla",
+      "homepage": "https://www.drupal.org/u/matsbla",
+      "role": "Maintainer"
+    },
+    {
+      "name": "Vladyslav Moiseienko (vladdancer)",
+      "homepage": "https://www.drupal.org/u/vladdancer",
+      "role": "Maintainer"
+    },
+    {
+      "name": "Valentine Matsveiko (Valentine94)",
+      "homepage": "https://www.drupal.org/u/valentine94",
+      "role": "Maintainer"
+    }
+  ],
+  "minimum-stability": "dev"
+}

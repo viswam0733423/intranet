@@ -1,0 +1,5 @@
+/* Hide Meeting Hall Reservation add form title */
+body.path-node-add-meeting-hall-reservation #block-claro-page-title .page-title {
+    display: none;
+}
+

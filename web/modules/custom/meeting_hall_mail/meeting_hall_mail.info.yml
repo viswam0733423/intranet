@@ -1,0 +1,5 @@
+name: 'Meeting Hall Mail'
+type: module
+description: 'Send email when meeting hall booking is created'
+core_version_requirement: ^10 || ^11
+package: Custom

@@ -1,0 +1,526 @@
+<?php
+
+/**
+ * @file
+ * Basic module file.
+ */
+
+use Drupal\Core\Cache\Cache;
+use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Layout\LayoutDefinition;
+use Drupal\Core\Layout\LayoutPluginManagerInterface;
+use Drupal\Core\Render\Element;
+use Drupal\field_group\Form\FieldGroupDeleteForm;
+use Drupal\layout_builder\LayoutBuilderEnabledInterface;
+
+/**
+ * Implements hook_theme().
+ */
+function field_group_layout_theme($existing, $type, $theme, $path) {
+  $all_layouts = \Drupal::service('plugin.manager.core.layout')
+    ->getThemeImplementations();
+
+  if ($all_layouts) {
+    $path = \Drupal::service('extension.list.module')
+      ->getPath('field_group_layout');
+
+    foreach ($all_layouts as $layout_key => $layout_schema) {
+      $all_layouts[$layout_key]['group'] = NULL;
+      $all_layouts[$layout_key]['path'] = $path;
+      $all_layouts[$layout_key]['file'] = 'templates/theme.inc';
+    }
+  }
+
+  return [
+    'field_group_layouts' => [
+      'render element' => 'content',
+      'template' => 'field-group--layout-twocol',
+      'file' => 'templates/theme.inc',
+      'group' => NULL,
+    ],
+    'field_group__layout_onecol' => [
+      'render element' => 'content',
+      'template' => 'field-group--layout-onecol',
+      'file' => 'templates/theme.inc',
+      'group' => NULL,
+    ],
+    'field_group__layout_twocol' => [
+      'render element' => 'content',
+      'template' => 'field-group--layout-twocol',
+      'file' => 'templates/theme.inc',
+      'group' => NULL,
+    ],
+    'field_group__layout_twocol_bricks' => [
+      'render element' => 'content',
+      'template' => 'field-group--layout-twocol-bricks',
+      'file' => 'templates/theme.inc',
+      'group' => NULL,
+    ],
+    'field_group__layout_threecol_25_50_25' => [
+      'render element' => 'content',
+      'template' => 'field-group--layout-threecol-25-50-25',
+      'file' => 'templates/theme.inc',
+      'group' => NULL,
+    ],
+    'field_group__layout_threecol_33_34_33' => [
+      'render element' => 'content',
+      'template' => 'field-group--layout-threecol-33-34-33',
+      'file' => 'templates/theme.inc',
+      'group' => NULL,
+    ],
+  ] + $all_layouts;
+}
+
+/**
+ * Alter the pre_rendered build of the field group element.
+ *
+ * @param array $element
+ *   Group being rendered.
+ * @param object $group
+ *   The Field group info.
+ */
+function field_group_layout_field_group_pre_render_alter(array &$element, &$group) {
+  if ($group->format_type === 'layouts') {
+    $element['#theme_wrappers'] = [
+      'field_group__' . $group->field_layout,
+      'field_group_layouts',
+    ];
+  }
+}
+
+/**
+ * Implements hook_theme_suggestions_alter().
+ */
+function field_group_layout_theme_suggestions_alter(array &$suggestions, array $variables, $hook) {
+  if ($hook === 'field_group_layouts') {
+    $element = $variables['content'];
+    $field_layout = !empty($element['#field_layout']) ? $element['#field_layout'] : NULL;
+    if (!empty($field_layout)) {
+      $suggestions[] = 'field_group__' . $field_layout;
+    }
+
+    $name = !empty($element['#group_name']) ? $element['#group_name'] : NULL;
+    $entity_type = !empty($element['#entity_type']) ? $element['#entity_type'] : NULL;
+    $bundle = !empty($element['#bundle']) ? $element['#bundle'] : NULL;
+
+    $wrapper = $element['#wrapper_element'] ?? '';
+    if (!empty($wrapper)) {
+      $suggestions[] = $hook . '__' . $wrapper;
+    }
+
+    if (!empty($entity_type)) {
+      $suggestions[] = $hook . '__' . $entity_type;
+    }
+    if (!empty($bundle)) {
+      $suggestions[] = $hook . '__' . $bundle;
+    }
+    if (!empty($name)) {
+      $suggestions[] = $hook . '__' . $name;
+    }
+
+    if ($wrapper && !empty($entity_type)) {
+      $suggestions[] = $hook . '__' . $entity_type . '__' . $wrapper;
+    }
+
+    if (!empty($entity_type) && !empty($bundle)) {
+      $suggestions[] = $hook . '__' . $entity_type . '__' . $bundle;
+    }
+    if (!empty($entity_type) && !empty($name)) {
+      $suggestions[] = $hook . '__' . $entity_type . '__' . $name;
+    }
+
+    if ($wrapper && !empty($entity_type) && !empty($bundle)) {
+      $suggestions[] = $hook . '__' . $entity_type . '__' . $bundle . '__' . $wrapper;
+    }
+    if (!empty($entity_type) && !empty($bundle) && !empty($name)) {
+      $suggestions[] = $hook . '__' . $entity_type . '__' . $bundle . '__' . $name;
+    }
+  }
+}
+
+/**
+ * Get region by layout ID.
+ *
+ * @param string $layout_id
+ *   The element to check the empty state.
+ *
+ * @return array
+ *   Array of available group regions.
+ */
+function _field_group_layout_get_region_by_layout_id(string $layout_id) {
+  $layout_options = [];
+  $manager = \Drupal::service('plugin.manager.core.layout');
+  if ($layout_id) {
+    $layout_definition = $manager->getDefinition($layout_id);
+    foreach ($layout_definition->getRegions() as $key => $value) {
+      $layout_options[$key] = $value['label']->__toString();
+    }
+  }
+  return $layout_options;
+}
+
+/**
+ * Implements hook_plugin_filter_TYPE_alter().
+ *
+ * Deal with core issue #3392572, https://dgo.to/3392572.
+ */
+function field_group_layout_layout_alter(array &$info): void {
+  $blank = $info['layout_builder_blank'] ?? FALSE;
+
+  if ($blank instanceof LayoutDefinition) {
+    $info['layout_builder_blank']->set('label', 'Blank');
+    $info['layout_builder_blank']->set('category', 'Blank');
+  }
+}
+
+/**
+ * Implements hook_form_alter().
+ */
+function field_group_layout_form_alter(array &$form, FormStateInterface $form_state): void {
+  $form_ids = [
+    'entity_form_display_edit_form',
+    'entity_view_display_edit_form',
+  ];
+
+  $form_id = $form_state->getFormObject()?->getFormId() ?? NULL;
+
+  if (in_array($form_id, $form_ids)) {
+    field_group_layout_field_ui_fields_layouts($form, $form_state);
+
+    // Prevent layout regions to be draggable.
+    $form['#attached']['library'][] = 'field_group_layout/layouts_admin';
+    $form['#after_build'][] = 'field_group_layout_no_draggable_regions';
+  }
+  elseif ($form_id === 'field_group_delete_form') {
+    field_group_layout_delete_group($form, $form_state);
+  }
+}
+
+
+/**
+ * Form after build callback to make regions non-draggable.
+ */
+function field_group_layout_no_draggable_regions(array $element, FormStateInterface $form_state): array {
+  if (empty($element['#fieldgroups'] ?? [])) {
+    return $element;
+  }
+
+  foreach ($element['#fieldgroups'] as $fieldgroup) {
+    $group = &$element['fields'][$fieldgroup];
+
+    if ($group['parent_wrapper']['parent']['#default_value'] !== '') {
+      // Remove delete link.
+      $group['settings_edit']['#suffix'] = '</div>';
+      // Add "not-draggable-self" class
+      // to prevent drag-n-drop functionality for sub-regions.
+      $group['#attributes']['class'][] = 'not-draggable-self';
+      // Prevent parent being changed via drop-down.
+      $group['parent_wrapper']['parent']['#disabled'] = TRUE;
+      // Disable d&d for UI inputs (shown when click "Show row weights").
+      $group['parent_wrapper']['parent']['#attributes']['disabled'] = TRUE;
+      $group['weight']['#attributes']['disabled'] = TRUE;
+      $group['region']['#attributes']['disabled'] = TRUE;
+    }
+  }
+
+  $table =& $element['fields'];
+
+  foreach (Element::children($table) as $name) {
+    // Find region groups and add extra attributes
+    if ($table[$name]['#row_type'] !== 'group') {
+      continue;
+    }
+
+    // @todo: figure out how to restrict tabledrag, see https://dgo.to/3002325
+    //$table[$name]['#attributes']['data-tabledrag-min-depth'] = 3;
+  }
+
+  return $element;
+}
+
+/**
+ * Field group layout delete form handler.
+ */
+function field_group_layout_delete_group(array &$form, FormStateInterface $form_state): void {
+  $form_object = $form_state?->getFormObject();
+
+  if (!$form_object instanceof FieldGroupDeleteForm) {
+    return;
+  }
+  // @todo: handle removing subgroups via getting group name from route.
+}
+
+/**
+ * Basic for handler for entity edit/view form forms.
+ */
+function field_group_layout_field_ui_fields_layouts(array &$form, FormStateInterface $form_state): void {
+  $entity_display = $form_state?->getFormObject()?->getEntity();
+
+  // Check layout builder.
+  if ($entity_display instanceof LayoutBuilderEnabledInterface
+    && $entity_display->isLayoutBuilderEnabled()
+  ) {
+    return;
+  }
+
+  _field_group_layout_field_layout_update_handler($form, $form_state);
+}
+
+/**
+ * Handle field layout update.
+ *
+ * Update form state, display 3rd party settings.
+ */
+function _field_group_layout_field_layout_update_handler(array &$form, FormStateInterface $form_state): void {
+  /* @var \Drupal\Core\Entity\EntityFormInterface $entity_form */
+  $entity_form = $form_state->getFormObject();
+  /* @var EntityViewDisplay $display */
+  $display = $entity_form->getEntity();
+
+  $groups = $display->getThirdPartySettings('field_group');
+
+  $old_group = NULL;
+  $root_group_name = NULL;
+
+  // Check if this is group's settings update.
+  foreach (array_keys($form_state->getValues() ?? []) as $value_key) {
+    if (!str_ends_with($value_key, '_plugin_settings_update')) {
+      continue;
+    }
+
+    $group_name = str_replace('_plugin_settings_update', '', $value_key);
+
+    if (!empty($groups[$group_name]['parent_name'])) {
+      continue;
+    }
+
+    $root_group_name = $group_name;
+    $old_group = $groups[$group_name];
+  }
+
+  $new_group = $form_state->getValues()['fields'][$root_group_name] ?? [];
+
+  if (empty($new_group) || empty($old_group)) {
+    return;
+  }
+
+  // We interested in layouts group formatter.
+  if ($new_group['format']['type'] !== 'layouts'
+    || $old_group['format_type'] !== 'layouts'
+  ) {
+    return;
+  }
+
+  // Check if layout was changed.
+  $new_layout = $new_group['settings_edit_form']['settings']['field_layout'] ?? NULL;
+  if (empty($new_layout)
+    || $new_layout === $old_group['field_layout']
+  ) {
+    return;
+  }
+
+  $regions = _field_group_layout_get_region_by_layout_id($new_layout);
+  $old_region_mapping = $old_group['region_mapping'] ?? NULL;
+
+  if (empty($regions) || empty($old_region_mapping)) {
+    return;
+  }
+
+  $field_group_form_state = $form_state->get('field_group');
+
+  $data = _field_group_layout_update_groups(
+    $regions,
+    $field_group_form_state[$root_group_name],
+    $new_layout,
+    $display,
+    field_group_get_context_from_display($display)
+  );
+
+  // Fill field group form state with new group data.
+  foreach ($data['new_groups'] as $group_id => $group) {
+    $field_group_form_state[$group_id] = $group;
+  }
+
+  // Adjust parent group with updates properties.
+  $old_parent_group = (array) $field_group_form_state[$root_group_name];
+  $new_parent_group = $old_parent_group + ($data['parent_group'] ?? []);
+  $new_parent_group['children'] = $data['parent_group']['children'];
+  $new_parent_group['region_mapping'] = $data['parent_group']['region_mapping'];
+  $new_parent_group['format_settings'] = $data['parent_group']['format_settings'];
+  $new_parent_group['field_layout'] = $data['parent_group']['field_layout'];
+  // Set updated parent group back to field_group form state.
+  $field_group_form_state[$root_group_name] = (object) $new_parent_group;
+  $form_state->set('field_group', $field_group_form_state);
+
+  $table = $form['fields'] ?? [];
+
+  $region_groups = array_keys($new_parent_group->children ?? []);
+  $fields_form_values = $form_state->getValues()['fields'] ?? [];
+  $input = $form_state->getUserInput();
+
+  // Find elements that might have old parent and update them.
+  foreach (Element::children($table) as $name) {
+    if ($table[$name]['#row_type'] === 'group') {
+      continue;
+    }
+    if (empty($fields_form_values[$name] ?? NULL)) {
+      continue;
+    }
+
+    $field = $fields_form_values[$name];
+
+    // Find elements where field group is a parent.
+    if (empty($field['parent']) || !str_starts_with($field['parent'], 'group_')) {
+      continue;
+    }
+
+    // If element's parent group is not a new region group do cleanup:
+    // - unset parent from form_values,
+    // - unset parent from form parent_options,
+    // - unset parent from form_state user input.
+    if (!in_array($field['parent'], $region_groups)) {
+      if (isset($fields_form_values[$field['parent']])) {
+        unset($fields_form_values[$field['parent']]);
+      }
+      if (isset($form['fields']['#parent_options'][$field['parent']])) {
+        unset($form['fields']['#parent_options'][$field['parent']]);
+      }
+
+      if (isset($input['fields'][$name]['parent'])) {
+        $input['fields'][$name]['parent'] = '';
+      }
+    }
+  }
+
+  // Assign modified state back.
+  if (!empty($fields_form_values)) {
+    $form_values = $form_state->getValues();
+    $form_values['fields'] = $fields_form_values;
+    $form_state->setValues($form_values);
+  }
+  $form_state->setUserInput($input);
+}
+
+/**
+ * Update all layout groups.
+ *
+ * Returns updated region groups and parent group.
+ */
+function _field_group_layout_update_groups(array $regions, $group, string $field_layout, $display, string $context): array {
+  $groups = $display->getThirdPartySettings('field_group') ?? [];
+  $parent_group = $groups[$group->group_name] ?? [];
+
+  if (empty($groups) || empty($parent_group)) {
+    return [
+      'new_groups' => [],
+      'parent_group' => []
+    ];
+  }
+
+  $new_groups = [];
+
+  // Update parent group and remove non-existing groups.
+  _field_group_layout_update_group($group, $groups, $regions, $display);
+  $parent_group['field_layout'] = $field_layout;
+  $parent_group['format_type'] = 'layouts';
+  $parent_group['format_settings']['field_layout'] = $field_layout;
+
+  // Unset groups that have no corresponding place in new regions.
+  foreach ($regions as $new_region_id => $new_region_name) {
+    $new_group_id = $group->group_name . '_' . $new_region_id;
+
+    if (!array_key_exists($new_group_id, $groups)) {
+      $formatters = \Drupal::service('plugin.manager.field_group.formatters');
+      $new_group1 = (object) [
+        'group_name' => $new_group_id,
+        'entity_type' => $group->entity_type,
+        'bundle' => $group->bundle,
+        'mode' => $group->mode,
+        'context' => $context,
+        'children' => [],
+        'parent_name' => $group->group_name,
+        'weight' => 20,
+        'format_type' => 'default',
+        'region' => 'content',
+        'format_settings' => $parent_group['format_settings'],
+        'label' => $new_region_name,
+      ];
+
+      unset($new_group1->format_settings['label']);
+      $new_group1->format_settings += $formatters->getDefaultSettings('layouts', $context);
+
+      $display = field_group_group_save($new_group1, $display);
+      $new_groups[$new_group_id] = $new_group1;
+    }
+
+    if ($new_group1) {
+      if (!array_key_exists($new_group_id, $parent_group['children'])) {
+        $parent_group['children'][] = $new_group1->group_name;
+      }
+    }
+  }
+
+  // Quick fix for empty field group.
+  if (!empty($display->getThirdPartySettings('field_group')[''] ?? NULL)) {
+    $display->unsetThirdPartySetting('field_group', '');
+  }
+
+  $parent_group['region_mapping'] = [];
+
+  foreach ($regions as $region_id => $region_label) {
+    $parent_group['region_mapping'][$region_id] = [
+      'field_group_fields' => [],
+      'field_group_region_name' => $region_label,
+    ];
+  }
+
+  $display
+    ->setThirdPartySetting('field_group', $group->group_name, $parent_group)
+    ->save();
+
+  \Drupal::cache()->invalidate('field_groups');
+  \Drupal::cache()->invalidate('rendered');
+  Cache::invalidateTags($display->getCacheTags());
+
+  return [
+    'new_groups' => $new_groups,
+    'parent_group' => $parent_group
+  ];
+}
+
+/**
+ * Update parent group.
+ */
+function _field_group_layout_update_group($group, &$groups, $new_regions, &$display) {
+  // Retrieve the parent group settings.
+  $parent_group = $groups[$group->group_name];
+
+  // Ensure we have children and new regions to work with.
+  if (empty($new_regions) || empty($parent_group['children'])) {
+    return;
+  }
+
+  // Retrieve the children array.
+  $children = $parent_group['children'];
+
+  // Loop through the children and update as necessary.
+  foreach ($children as $key => $value) {
+    // Check if the child group is not in the new regions.
+    $key_to_find = str_replace($group->group_name . '_', '', $value);
+    if (!in_array($key_to_find, array_keys($new_regions))) {
+      // Remove the child group from the parent group.
+      unset($children[$key]);
+
+      // Remove the child group's settings.
+      $display->unsetThirdPartySetting('field_group', $value);
+    }
+  }
+
+  // Update the parent group with the modified children.
+  $parent_group['children'] = $children;
+
+  // Save the updated parent group settings.
+  $display
+    ->setThirdPartySetting('field_group', $group->group_name, $parent_group)
+    ->save();
+}

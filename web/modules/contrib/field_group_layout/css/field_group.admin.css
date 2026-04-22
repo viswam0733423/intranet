@@ -1,0 +1,3 @@
+.not-draggable-self a.tabledrag-handle {
+  display: none;
+}

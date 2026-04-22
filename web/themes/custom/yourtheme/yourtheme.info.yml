@@ -1,0 +1,8 @@
+name: Your Theme
+type: theme
+description: 'Custom theme for intranet'
+core_version_requirement: ^11
+base theme: claro
+
+libraries:
+  - yourtheme/global-styling

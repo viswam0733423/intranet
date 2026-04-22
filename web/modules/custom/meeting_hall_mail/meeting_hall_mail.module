@@ -1,0 +1,56 @@
+<?php
+
+use Drupal\Core\Entity\EntityInterface;
+
+/**
+ * Implements hook_entity_insert().
+ */
+function meeting_hall_mail_entity_insert(EntityInterface $entity) {
+
+  // Check if it's a node and correct content type.
+  if ($entity->getEntityTypeId() === 'node' && $entity->bundle() === 'meeting_hall') {
+
+    $mailManager = \Drupal::service('plugin.manager.mail');
+
+    $module = 'meeting_hall_mail';
+    $key = 'booking_notification';
+    $langcode = \Drupal::currentUser()->getPreferredLangcode();
+
+    // Fixed admin email
+    $admin_email = 'viswam_s@mmsrf.res.in';
+
+    // User email from field
+    $user_email = '';
+
+    if ($entity->hasField('field_event_in_charge_mail_id') && !$entity->get('field_event_in_charge_mail_id')->isEmpty()) {
+      $user_email = $entity->get('field_event_in_charge_mail_id')->value;
+    }
+
+    // Email content
+    $params['subject'] = 'Meeting Hall Booking Confirmation';
+    $params['message'] = 'A new meeting hall booking has been created.
+
+Title: ' . $entity->label();
+
+    // Send to admin
+    if (!empty($admin_email)) {
+      $mailManager->mail($module, $key, $admin_email, $langcode, $params);
+    }
+
+    // Send to user
+    if (!empty($user_email)) {
+      $mailManager->mail($module, $key, $user_email, $langcode, $params);
+    }
+  }
+}
+
+/**
+ * Implements hook_mail().
+ */
+function meeting_hall_mail_mail($key, &$message, $params) {
+
+  if ($key === 'booking_notification') {
+    $message['subject'] = $params['subject'];
+    $message['body'][] = $params['message'];
+  }
+}
